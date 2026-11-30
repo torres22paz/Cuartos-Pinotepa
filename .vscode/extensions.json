@@ -1,0 +1,7 @@
+{
+  // Extensiones recomendadas: VS Code las sugiere al abrir la carpeta
+  "recommendations": [
+    "ritwickdey.liveserver",
+    "esbenp.prettier-vscode"
+  ]
+}

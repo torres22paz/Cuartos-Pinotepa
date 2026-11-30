@@ -1,0 +1,13 @@
+# Sistema operativo
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Dependencias y temporales
+node_modules/
+*.log
+*.tmp
+
+# Editores (se conserva .vscode con la configuración del proyecto)
+.idea/
+*.swp

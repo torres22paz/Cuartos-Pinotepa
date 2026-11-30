@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cuartos Pinotepa · Cuartos cerca de tu escuela</title>
+  <meta name="description" content="Encuentra cuartos para estudiantes cerca de bachilleratos y universidades en Pinotepa Nacional, Oaxaca. Compara precios, distancias y busca según tu presupuesto.">
+  <meta name="theme-color" content="#1a0533">
+
+  <!-- OPTIMIZACIÓN: un solo archivo CSS y fuentes del sistema (no se descargan fuentes externas) -->
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/estilos.css">
+  <!-- OPTIMIZACIÓN: resuelve de antemano el dominio de los mapas -->
+  <link rel="dns-prefetch" href="https://tile.openstreetmap.org">
+
+  <!-- OPTIMIZACIÓN: "defer" descarga los scripts en paralelo sin bloquear el dibujado
+       y los ejecuta en orden cuando el HTML ya está listo -->
+  <script src="js/datos.js" defer></script>
+  <script src="js/utilidades.js" defer></script>
+  <script src="js/reglas.js" defer></script>
+  <script src="js/mapa.js" defer></script>
+  <script src="js/app.js" defer></script>
+</head>
+<body>
+
+  <!-- ===================== ENCABEZADO / MENÚ ===================== -->
+  <header class="encabezado">
+    <div class="contenedor encabezado__fila">
+      <a href="#inicio" class="logo" aria-label="Cuartos Pinotepa, ir al inicio">
+        <img src="img/favicon.svg" alt="" width="36" height="36">
+        <span>Cuartos <strong>Pinotepa</strong></span>
+      </a>
+      <nav class="menu" aria-label="Menú principal">
+        <a href="#buscar">Buscar</a>
+        <a href="#resultados">Cuartos</a>
+        <a href="#mapa">Mapa</a>
+        <a href="#escuelas">Escuelas</a>
+        <a href="#como-funciona">¿Cómo funciona?</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="inicio">
+
+    <!-- ===================== PORTADA + BUSCADOR ===================== -->
+    <section class="portada" id="buscar">
+      <div class="contenedor">
+        <h1>Encuentra tu cuarto <span class="resaltado">cerca de tu escuela</span></h1>
+        <p class="portada__sub">Elige tu escuela, escribe cuánto puedes pagar al mes y te mostramos los cuartos que te alcanzan en Pinotepa Nacional.</p>
+
+        <!-- Formulario de búsqueda: cada cambio actualiza los resultados al instante (sin recargar) -->
+        <form id="buscador" class="buscador" autocomplete="off" novalidate>
+
+          <div class="campo">
+            <label for="f-escuela">Tu escuela</label>
+            <select id="f-escuela" name="escuela"></select>
+          </div>
+
+          <!-- PRESUPUESTO: número y barra deslizante sincronizados -->
+          <div class="campo campo--presupuesto">
+            <label for="f-presupuesto">Tu presupuesto al mes</label>
+            <div class="presupuesto">
+              <span class="presupuesto__signo">$</span>
+              <input id="f-presupuesto" name="presupuesto" type="number" inputmode="numeric" min="500" max="5000" step="50">
+            </div>
+            <input id="f-presupuesto-rango" type="range" min="500" max="5000" step="50" aria-label="Ajustar presupuesto">
+          </div>
+
+          <div class="campo">
+            <label for="f-distancia">Distancia máxima: <output id="o-distancia">2 km</output></label>
+            <input id="f-distancia" name="distancia" type="range" min="0.5" max="5" step="0.5">
+          </div>
+
+          <div class="campo">
+            <label for="f-tipo">Tipo de cuarto</label>
+            <select id="f-tipo" name="tipo">
+              <option value="todos">Todos</option>
+              <option value="individual">Individual</option>
+              <option value="compartido">Compartido</option>
+            </select>
+          </div>
+
+          <div class="campo">
+            <label for="f-orden">Ordenar por</label>
+            <select id="f-orden" name="orden">
+              <option value="recomendado">Más recomendado</option>
+              <option value="precio">Precio más bajo</option>
+              <option value="distancia">Más cerca</option>
+            </select>
+          </div>
+
+          <!-- Servicios que el estudiante quiere que vengan INCLUIDOS en la renta -->
+          <fieldset class="campo campo--servicios">
+            <legend>Quiero que incluya</legend>
+            <div id="f-servicios" class="chips"></div>
+          </fieldset>
+
+          <div class="buscador__acciones">
+            <label class="interruptor">
+              <input type="checkbox" id="f-solo-presupuesto" name="soloPresupuesto" checked>
+              <span>Solo lo que me alcanza</span>
+            </label>
+            <button type="reset" class="boton boton--fantasma">Limpiar</button>
+          </div>
+        </form>
+
+        <!-- Indicadores rápidos (se calculan en app.js) -->
+        <ul class="indicadores" id="indicadores" aria-live="polite"></ul>
+      </div>
+    </section>
+
+    <!-- ===================== RESULTADOS ===================== -->
+    <section class="seccion" id="resultados" aria-labelledby="titulo-resultados">
+      <div class="contenedor">
+        <h2 id="titulo-resultados">Cuartos disponibles</h2>
+        <!-- aria-live: los lectores de pantalla anuncian cuántos cuartos se encontraron -->
+        <p id="resumen" class="resumen" aria-live="polite"></p>
+        <div id="lista" class="rejilla"></div>
+      </div>
+    </section>
+
+    <!-- ===================== MAPA DE DISTANCIAS =====================
+         El mapa se crea solo cuando esta sección está por aparecer en pantalla -->
+    <section class="seccion seccion--mapa" id="mapa" aria-labelledby="titulo-mapa">
+      <div class="contenedor">
+        <h2 id="titulo-mapa">Mapa de distancias</h2>
+        <p class="resumen">Aparecen todas las escuelas. Cada línea une un cuarto con la escuela elegida; pasa el cursor o toca un precio para ver la distancia y los minutos caminando. Toca otra escuela para ver sus cuartos.</p>
+        <div id="mapa-escuelas" class="chips chips--escuelas" role="group" aria-label="Ver distancias a la escuela"></div>
+        <ul class="leyenda" aria-label="Leyenda del mapa">
+          <li><span class="pin pin--escuela">🎓</span> Escuela elegida</li>
+          <li><span class="pin pin--escuela-otra">🎓</span> Otras escuelas</li>
+          <li><span class="pin pin--cuarto">$</span> Te alcanza</li>
+          <li><span class="pin pin--cuarto pin--excede">$</span> Se pasa de tu presupuesto</li>
+          <li><span class="leyenda__circulo"></span> Distancia máxima elegida</li>
+        </ul>
+        <div id="mapa-general" class="mapa" role="region" aria-label="Mapa de cuartos y escuela">
+          <p class="mapa__cargando">Cargando mapa…</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== ESCUELAS ===================== -->
+    <section class="seccion seccion--alterna" id="escuelas" aria-labelledby="titulo-escuelas">
+      <div class="contenedor">
+        <h2 id="titulo-escuelas">Escuelas en Pinotepa</h2>
+        <p class="resumen">Toca una escuela para ver los cuartos cercanos.</p>
+        <div id="lista-escuelas" class="rejilla rejilla--escuelas"></div>
+      </div>
+    </section>
+
+    <!-- ===================== CÓMO FUNCIONA ===================== -->
+    <section class="seccion" id="como-funciona" aria-labelledby="titulo-como">
+      <div class="contenedor">
+        <h2 id="titulo-como">¿Cómo funciona?</h2>
+        <ol class="pasos">
+          <li><span>1</span><h3>Elige tu escuela</h3><p>Calculamos la distancia y los minutos caminando de cada cuarto a tu escuela.</p></li>
+          <li><span>2</span><h3>Pon tu presupuesto</h3><p>Sumamos renta + servicios que se pagan aparte + transporte si queda lejos. Ese es tu <strong>costo real</strong>.</p></li>
+          <li><span>3</span><h3>Mira y contacta</h3><p>Ve las fotos, las reglas de la casa y escribe al dueño por WhatsApp.</p></li>
+        </ol>
+      </div>
+    </section>
+  </main>
+
+  <footer class="pie">
+    <div class="contenedor">
+      <p><strong>Cuartos Pinotepa</strong> · Santiago Pinotepa Nacional, Oaxaca</p>
+    </div>
+  </footer>
+
+  <!-- ===================== FICHA DEL CUARTO (ventana) =====================
+       OPTIMIZACIÓN: <dialog> es nativo del navegador: maneja el foco, la tecla Esc
+       y el fondo oscuro sin librerías externas. -->
+  <dialog id="ficha" class="ficha" aria-labelledby="ficha-titulo">
+    <button class="ficha__cerrar" type="button" data-accion="cerrar" aria-label="Cerrar">✕</button>
+    <div id="ficha-contenido"></div>
+  </dialog>
+
+  <noscript><p class="contenedor">Activa JavaScript para usar el buscador de cuartos.</p></noscript>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  // Live Server abre la página y la recarga sola al guardar
+  "liveServer.settings.port": 5500,
+  "liveServer.settings.root": "/",
+  "editor.formatOnSave": false,
+  "editor.tabSize": 2,
+  "files.encoding": "utf8",
+  "files.eol": "\n",
+  "emmet.includeLanguages": { "javascript": "html" }
+}
