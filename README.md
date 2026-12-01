@@ -65,7 +65,7 @@ Las coordenadas son aproximadas: corrígelas en `js/datos.js → escuelas`.
 
 - **Funcional:** funciones puras, inmutabilidad (`Object.freeze`), `pipe`, `map`/`filter`/`reduce`, funciones currificadas y de orden superior. Está en `utilidades.js` y en `buscar()` y las vistas de `app.js`.
 - **Lógica:** hechos (`datos.js`) + reglas declarativas (`reglas.js`) que deducen si un cuarto es «Muy recomendable», «Cumple» o «No cumple» y explican por qué. Las mismas reglas están en Prolog en `logica/reglas.pl` (`swipl reglas.pl`).
-- En el código cada parte está marcada con `[FUNCIONAL]`, `[LÓGICA]` o `[EFECTO]`. La explicación completa está en `docs/EXPLICACION.md`.
+- El código tiene solo comentarios clave. La explicación completa de dónde está la programación lógica y la funcional está en `docs/EXPLICACION.md`.
 
 ## Cómo calcula
 

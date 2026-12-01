@@ -246,7 +246,7 @@ Si cambias cuartos en `js/datos.js`, actualiza los hechos con `node herramientas
 
 ## 8. Efectos: la parte que no es pura
 
-Una página web tiene que cambiar la pantalla, y eso no puede ser puro. Por eso el código separa los **efectos** y los marca con `[EFECTO]`:
+Una página web tiene que cambiar la pantalla, y eso no puede ser puro. Por eso el código separa los **efectos** (en app.js van en la parte de dibujar, formulario y ficha):
 
 - Escribir en la página (`dibujar`, `abrirFicha`).
 - Guardar los filtros en el navegador (`almacen` en utilidades.js).

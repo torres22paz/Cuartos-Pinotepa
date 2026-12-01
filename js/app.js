@@ -1,20 +1,5 @@
-/* =====================================================================
-   app.js — Une todo: estado, búsqueda, vistas y eventos
-   ---------------------------------------------------------------------
-   El programa está dividido en tres tipos de código:
-
-     [FUNCIONAL] Funciones puras: calculan y regresan un resultado nuevo.
-                 (búsqueda, vistas que regresan texto HTML)
-     [LÓGICA]    Reglas declarativas de reglas.js: deciden si un cuarto
-                 cumple y por qué.
-     [EFECTO]    Lo único que cambia el mundo exterior: escribir en la
-                 página (DOM), guardar en localStorage, el mapa y los
-                 eventos del usuario. Se mantiene al final y separado.
-
-   Flujo cada vez que el usuario cambia algo:
-     evento → actualizar(cambios) → filtros nuevos → buscar(filtros)
-            → vistas(resultado) → dibujar en la página
-   ===================================================================== */
+// app.js - junta todo: filtros, búsqueda, vistas y eventos
+// Flujo: evento -> actualizar(cambios) -> buscar(filtros) -> vistas -> dibujar
 'use strict';
 
 (() => {
@@ -27,7 +12,7 @@
   const RUTA_IMG = 'img/cuartos/';
   const CLAVE_ALMACEN = 'cuartos-pinotepa:filtros';
 
-  /* ---------- [EFECTO] Referencias a la página (se buscan UNA sola vez) ---------- */
+  // elementos de la página (se buscan una sola vez)
   const $ = (sel) => document.querySelector(sel);
   const el = {
     form: $('#buscador'), escuela: $('#f-escuela'), presupuesto: $('#f-presupuesto'),
@@ -38,27 +23,18 @@
     mapa: $('#mapa-general'), mapaEscuelas: $('#mapa-escuelas')
   };
 
-  /* =================================================================
-     ESTADO
-     [FUNCIONAL] Los filtros son un objeto INMUTABLE: nunca se modifica,
-     se reemplaza por uno nuevo ({ ...filtros, ...cambios }).
-     "filtros" es la única variable que cambia en todo el programa.
-     ================================================================= */
+  // ---------- estado ----------
+  // filtros no se modifica, se reemplaza por un objeto nuevo en cada cambio
   const FILTROS_INICIALES = Object.freeze({
     escuela: ESCUELAS[0].id, presupuesto: CFG.presupuestoInicial, distancia: CFG.distanciaInicialKm,
     tipo: 'todos', orden: 'recomendado', servicios: [], soloPresupuesto: true
   });
-  // Recupera los filtros de la última visita; si la escuela guardada ya no existe, usa la primera
+  // carga los filtros de la última visita (si la escuela ya no existe usa la primera)
   let filtros = { ...FILTROS_INICIALES, ...(U.almacen.leer(CLAVE_ALMACEN) || {}) };
   if (!ESCUELAS.some((e) => e.id === filtros.escuela)) filtros = { ...filtros, escuela: FILTROS_INICIALES.escuela };
 
-  /* =================================================================
-     CÁLCULOS POR ESCUELA (con caché)
-     [FUNCIONAL] map transforma cada cuarto en un objeto nuevo con su
-     distancia, minutos y costo real para esa escuela.
-     OPTIMIZACIÓN: estos datos NO dependen del presupuesto, así que se
-     calculan una sola vez por escuela y se guardan en un Map (memoización).
-     ================================================================= */
+  // distancia, minutos y costo de cada cuarto hacia una escuela
+  // no dependen del presupuesto, así que se calculan una vez por escuela y se guardan en caché
   const cache = new Map();
   const escuelaPorId = new Map(ESCUELAS.map((e) => [e.id, e]));
 
@@ -72,58 +48,52 @@
         distanciaKm,
         minutos: Math.max(1, Math.round(distanciaKm / CFG.velocidadPieKmH * 60)),
         costo: U.costoReal(c, distanciaKm, CFG),
-        incluye: new Set(c.incluye)                                     // Set: buscar un servicio es instantáneo
+        incluye: new Set(c.incluye)
       });
     }));
     cache.set(idEscuela, datos);
     return datos;
   };
 
-  /* =================================================================
-     BÚSQUEDA  —  aquí se juntan los dos paradigmas
-     ================================================================= */
+  // ---------- búsqueda (aquí se juntan la parte lógica y la funcional) ----------
 
-  /* [LÓGICA] Los HECHOS de un cuarto: todo lo que las reglas necesitan saber.
-     Es el equivalente a escribir en Prolog: costo_real(c01, 1350). distancia(c01, 0.44). … */
+  // hechos del cuarto que usan las reglas, como costo_real(c01, 1350) en Prolog
   const hechosDe = (r, f) => Object.freeze({
     costo: r.costo.total, presupuesto: f.presupuesto, extras: r.costo.extras,
     distanciaKm: r.distanciaKm, maxKm: f.distancia, minutos: r.minutos,
     incluye: r.incluye, requeridos: f.servicios, tipo: r.cuarto.tipo, tipoBuscado: f.tipo
   });
 
-  /* [FUNCIONAL] Función currificada: enriquecer(f) regresa una función que
-     recibe un cuarto y regresa una COPIA con hechos, clasificación y puntaje.
-     [LÓGICA] R.clasificar deduce el nivel (Muy recomendable / Cumple / No cumple). */
+  // regresa una copia del cuarto con su nivel (reglas) y su puntaje
   const enriquecer = (f) => (r) => {
     const hechos = hechosDe(r, f);
     return Object.freeze({
       ...r,
       hechos,
-      diferencia: f.presupuesto - r.costo.total,                          // + te sobra · − te falta
+      diferencia: f.presupuesto - r.costo.total,                          // positivo = te sobra
       clasificacion: R.clasificar(hechos),
       puntaje: U.puntaje(r.costo.total, r.distanciaKm, r.incluye.size, f.presupuesto, f.distancia, N_SERVICIOS)
     });
   };
 
-  /* [LÓGICA] Consultas a la base de reglas convertidas en filtros */
+  // consultas a las reglas que se usan como filtros
   const cumpleFiltros = R.satisface(['esta_cerca', 'es_del_tipo', 'tiene_servicios']);
   const teAlcanza = R.satisface(['te_alcanza']);
 
-  /* [FUNCIONAL] buscar es PURA: filtros → resultado. No toca la página.
-     pipe arma una "tubería": cada paso recibe lo que entrega el anterior. */
+  // función pura: recibe los filtros y regresa el resultado, no toca la página
   const buscar = (f) => {
     const base = calcularParaEscuela(f.escuela);
 
     const candidatos = pipe(
-      mapear(enriquecer(f)),                       // 1. agrega hechos + conclusión lógica
-      filtrar((r) => cumpleFiltros(r.hechos))      // 2. deja los que están cerca, son del tipo y tienen los servicios
+      mapear(enriquecer(f)),
+      filtrar((r) => cumpleFiltros(r.hechos))
     )(base);
 
     const alcanzan = filtrar((r) => teAlcanza(r.hechos))(candidatos);
 
     const resultados = ordenarPor(U.ORDEN[f.orden])(f.soloPresupuesto ? alcanzan : candidatos);
 
-    // Si ninguno alcanza: los 3 más baratos de los que se pasan
+    // si ninguno alcanza, se muestran los 3 más baratos
     const alternativas = resultados.length ? [] : pipe(
       filtrar((r) => !teAlcanza(r.hechos)),
       ordenarPor(U.ORDEN.precio),
@@ -133,15 +103,11 @@
     return Object.freeze({
       resultados, alternativas, base,
       alcanza: alcanzan.length,
-      visibles: resultados.length ? resultados : alternativas            // lo que se ve en la lista y en el mapa
+      visibles: resultados.length ? resultados : alternativas
     });
   };
 
-  /* =================================================================
-     VISTAS
-     [FUNCIONAL] Funciones puras: datos → texto HTML. No escriben en la
-     página; solo regresan el texto. Usan map + join en vez de ciclos.
-     ================================================================= */
+  // ---------- vistas: reciben datos y regresan HTML como texto ----------
   const chipServicio = (clave, extra = '') =>
     `<li class="servicio ${extra}" title="${U.esc(SERVICIOS[clave].nombre)}"><span aria-hidden="true">${SERVICIOS[clave].icono}</span>${U.esc(SERVICIOS[clave].nombre)}</li>`;
 
@@ -149,15 +115,13 @@
     ? `<span class="insignia insignia--ok">✔ Te alcanza · te sobran ${U.dinero(dif)}</span>`
     : `<span class="insignia insignia--falta">Te faltan ${U.dinero(-dif)}</span>`;
 
-  // [LÓGICA] La conclusión de las reglas, como insignia
   const etiquetaNivel = (cl) => `<span class="nivel ${cl.clase}">${cl.etiqueta}</span>`;
 
   const tarjeta = (r, presupuesto) => {
     const c = r.cuarto;
     const usoPct = Math.min(100, Math.round(r.costo.total / presupuesto * 100));
     const aparte = Object.keys(c.aparte);
-    // OPTIMIZACIÓN: loading="lazy" descarga la imagen solo cuando está por verse;
-    // width/height reservan su espacio para que la página no "brinque" al cargar.
+    // loading="lazy" para que la imagen se cargue hasta que se vaya a ver
     return `
     <article class="tarjeta ${r.diferencia < 0 ? 'tarjeta--excede' : ''}">
       <button class="tarjeta__foto" type="button" data-ver="${c.id}" aria-label="Ver fotos de ${U.esc(c.titulo)}">
@@ -196,7 +160,6 @@
     </article>`;
   };
 
-  // [FUNCIONAL] reduce: suma y mínimo sin ciclos ni variables que cambian
   const vistaIndicadores = ({ base, alcanza }, f) => {
     const libres = CUARTOS.reduce((s, c) => s + c.libres, 0);
     const minimo = base.reduce((m, r) => Math.min(m, r.costo.total), Infinity);
@@ -223,18 +186,18 @@
     </button>`;
   }).join('');
 
-  // Botones rápidos arriba del mapa para cambiar de escuela
+  // botones arriba del mapa para cambiar de escuela
   const vistaBotonesEscuela = (idActual) => ESCUELAS.map((e) =>
     `<button type="button" class="chip-escuela ${e.id === idActual ? 'chip-escuela--activa' : ''}" data-escuela="${e.id}" aria-pressed="${e.id === idActual}">🎓 ${U.esc(e.siglas)}</button>`
   ).join('');
 
-  // [LÓGICA] Explicación: qué reglas se cumplieron y cuáles no
+  // lista de reglas que se cumplieron y las que no
   const vistaRazones = (cl) => `
     <ul class="razones">${cl.razones.map((x) =>
       `<li class="${x.verdadera ? 'razon--si' : 'razon--no'}">${x.verdadera ? '✔' : '✘'} ${U.esc(x.texto)}${x.tipo === 'ventaja' ? ' <small>(ventaja)</small>' : ''}</li>`).join('')}
     </ul>`;
 
-  // Ficha completa del cuarto (galería, costos, reglas, mapa y contacto)
+  // ficha completa: galería, costos, reglas, mapa y contacto
   const vistaFicha = (r, f) => {
     const c = r.cuarto, esc = escuelaPorId.get(f.escuela);
     const noIncluye = Object.keys(SERVICIOS).filter((s) => !r.incluye.has(s));
@@ -299,7 +262,6 @@
     </div>`;
   };
 
-  // [FUNCIONAL] Texto del resumen según el resultado (puro)
   const textoResumen = (r, f, siglas) => {
     if (r.resultados.length) {
       const n = r.resultados.length;
@@ -311,29 +273,26 @@
 
   const VACIO = '<div class="vacio"><p>😕 No hay cuartos con esos filtros.</p><p>Prueba a aumentar la distancia o quitar algún servicio.</p></div>';
 
-  /* =================================================================
-     [EFECTO] DIBUJAR — el único lugar donde se escribe la página
-     OPTIMIZACIÓN: requestAnimationFrame junta varios cambios seguidos
-     en un solo repintado, y cada sección se escribe con UN innerHTML.
-     ================================================================= */
+  // ---------- dibujar: el único lugar donde se modifica la página ----------
   let ultimaBusqueda = null;
   let pendiente = false;
 
   const dibujar = () => {
     pendiente = false;
     const f = filtros;
-    const r = buscar(f);                                   // [FUNCIONAL] calcula
+    const r = buscar(f);
     const esc = escuelaPorId.get(f.escuela);
     ultimaBusqueda = r;
 
-    el.indicadores.innerHTML = vistaIndicadores(r, f);     // [EFECTO] escribe
+    el.indicadores.innerHTML = vistaIndicadores(r, f);
     el.resumen.textContent = textoResumen(r, f, esc.siglas);
     el.lista.innerHTML = r.visibles.length ? r.visibles.map((x) => tarjeta(x, f.presupuesto)).join('') : VACIO;
     el.escuelas.innerHTML = vistaEscuelas(f.escuela);
     el.mapaEscuelas.innerHTML = vistaBotonesEscuela(f.escuela);
-    MAPA.actualizarGeneral(esc, r.visibles, f.distancia, ESCUELAS);   // el mapa muestra los mismos cuartos
+    MAPA.actualizarGeneral(esc, r.visibles, f.distancia, ESCUELAS);
   };
 
+  // requestAnimationFrame junta varios cambios seguidos en un solo redibujado
   const programarDibujo = () => {
     if (pendiente) return;
     pendiente = true;
@@ -342,16 +301,14 @@
 
   const guardar = U.debounce(() => U.almacen.guardar(CLAVE_ALMACEN, filtros), 400);
 
-  // Punto ÚNICO por donde cambia el estado: crea filtros nuevos y redibuja
+  // todos los cambios de filtros pasan por aquí
   const actualizar = (cambios) => {
     filtros = { ...filtros, ...cambios };
     programarDibujo();
     guardar();
   };
 
-  /* =================================================================
-     [EFECTO] FORMULARIO: llenar controles y escuchar cambios
-     ================================================================= */
+  // ---------- formulario ----------
   const llenarFormulario = (f) => {
     el.escuela.innerHTML = ESCUELAS.map((e) =>
       `<option value="${e.id}">${U.esc(e.siglas)} — ${U.esc(e.nombre)}</option>`).join('');
@@ -374,18 +331,18 @@
   const leerPresupuesto = (v) => Math.min(20000, Math.max(0, Math.round(Number(v) || 0)));
   const presupuestoConPausa = U.debounce((v) => actualizar({ presupuesto: v }), 100);
 
-  // OPTIMIZACIÓN: UN solo escuchador para todo el formulario (delegación de eventos)
+  // un solo listener para todo el formulario (delegación de eventos)
   el.form.addEventListener('input', (e) => {
     const t = e.target;
     switch (t) {
       case el.presupuesto: {
         const v = leerPresupuesto(t.value);
-        el.rango.value = v;                        // sincroniza la barra con el número
+        el.rango.value = v;
         presupuestoConPausa(v);
         break;
       }
       case el.rango:
-        el.presupuesto.value = t.value;            // sincroniza el número con la barra
+        el.presupuesto.value = t.value;
         presupuestoConPausa(Number(t.value));
         break;
       case el.distancia:
@@ -411,7 +368,7 @@
     actualizar({ ...FILTROS_INICIALES });
   });
 
-  /* ---------- [EFECTO] Elegir escuela (tarjetas, botones del mapa o el mapa) ---------- */
+  // ---------- elegir escuela ----------
   const elegirEscuela = (id) => {
     if (!escuelaPorId.has(id)) return;
     el.escuela.value = id;
@@ -430,9 +387,7 @@
     if (b) elegirEscuela(b.dataset.escuela);
   });
 
-  /* =================================================================
-     [EFECTO] FICHA (ventana con galería y mapa)
-     ================================================================= */
+  // ---------- ficha del cuarto ----------
   const abrirFicha = (id) => {
     const r = ultimaBusqueda.visibles.find((x) => x.cuarto.id === id);
     if (!r) return;
@@ -440,14 +395,14 @@
     el.ficha.dataset.cuarto = id;
     el.ficha.showModal();
     el.ficha.scrollTop = 0;
-    // El mapa se dibuja después de abrir la ventana porque necesita su tamaño real
+    // el mapa se dibuja después de abrir la ventana porque necesita su tamaño
     MAPA.dibujarFicha(el.fichaCont.querySelector('#mapa-ficha'), r, escuelaPorId.get(filtros.escuela))
       .catch(() => { el.fichaCont.querySelector('#mapa-ficha').textContent = 'No se pudo cargar el mapa.'; });
   };
 
   const mostrarFoto = (indice) => {
     const fotos = CUARTOS.find((c) => c.id === el.ficha.dataset.cuarto).fotos;
-    const i = (indice + fotos.length) % fotos.length;               // al llegar al final vuelve a la primera
+    const i = (indice + fotos.length) % fotos.length;               // al final regresa a la primera
     const gal = el.fichaCont.querySelector('.galeria');
     gal.dataset.indice = i;
     const img = gal.querySelector('.galeria__principal');
@@ -456,19 +411,18 @@
     gal.querySelectorAll('[data-foto]').forEach((b, j) => b.classList.toggle('activa', j === i));
   };
 
-  // Delegación: un solo escuchador para todos los botones de la lista
   el.lista.addEventListener('click', (e) => {
     const ver = e.target.closest('[data-ver]');
     if (ver) return abrirFicha(ver.dataset.ver);
     const enMapa = e.target.closest('[data-mapa]');
-    if (enMapa) {                                                    // botón "📍 Mapa"
+    if (enMapa) {
       document.getElementById('mapa').scrollIntoView({ behavior: 'smooth' });
       asegurarMapa().then(() => MAPA.enfocarCuarto(enMapa.dataset.mapa));
     }
   });
 
   el.ficha.addEventListener('click', (e) => {
-    if (e.target === el.ficha) return el.ficha.close();             // clic en el fondo oscuro
+    if (e.target === el.ficha) return el.ficha.close();             // clic afuera cierra
     const b = e.target.closest('[data-accion], [data-foto]');
     if (!b) return;
     const actual = Number(el.fichaCont.querySelector('.galeria')?.dataset.indice || 0);
@@ -478,20 +432,17 @@
     else if (b.dataset.accion === 'cerrar') el.ficha.close();
   });
 
-  el.ficha.addEventListener('keydown', (e) => {                     // flechas del teclado
+  el.ficha.addEventListener('keydown', (e) => {                     // flechas para cambiar de foto
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     const gal = el.fichaCont.querySelector('.galeria');
     if (!gal.querySelector('[data-foto]')) return;
     mostrarFoto(Number(gal.dataset.indice) + (e.key === 'ArrowRight' ? 1 : -1));
   });
 
-  el.ficha.addEventListener('close', MAPA.cerrarFicha);             // libera el mapa de la ficha
+  el.ficha.addEventListener('close', MAPA.cerrarFicha);
 
-  /* =================================================================
-     [EFECTO] MAPA GENERAL
-     OPTIMIZACIÓN: IntersectionObserver crea el mapa (y descarga Leaflet)
-     solo cuando la sección está a punto de verse.
-     ================================================================= */
+  // ---------- mapa general ----------
+  // se crea hasta que la sección está por verse (IntersectionObserver)
   let mapaListo = null;
   const asegurarMapa = () => {
     if (!mapaListo) {
@@ -511,13 +462,13 @@
   if ('IntersectionObserver' in window) {
     const observador = new IntersectionObserver((entradas) => {
       if (entradas.some((e) => e.isIntersecting)) { asegurarMapa(); observador.disconnect(); }
-    }, { rootMargin: '300px' });                                     // empieza 300 px antes de llegar
+    }, { rootMargin: '300px' });
     observador.observe(el.mapa);
   } else {
     asegurarMapa();
   }
 
-  // Botones dentro de los globos del mapa: "Ver cuarto" o "Ver cuartos cerca de…"
+  // botones dentro de los globos del mapa
   el.mapa.addEventListener('click', (e) => {
     const b = e.target.closest('[data-ver], [data-escuela]');
     if (!b) return;
@@ -525,7 +476,7 @@
     else elegirEscuela(b.dataset.escuela);
   });
 
-  /* ---------- Arranque ---------- */
+  // inicio
   llenarFormulario(filtros);
   dibujar();
 })();

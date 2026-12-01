@@ -1,14 +1,5 @@
-/* =====================================================================
-   generar_hechos.js — Convierte js/datos.js en hechos de Prolog
-   ---------------------------------------------------------------------
-   Uso (desde la carpeta del proyecto, con Node.js instalado):
-       node herramientas/generar_hechos.js
-   Crea/actualiza logica/hechos.pl. Vuelve a correrlo cada vez que
-   agregues o cambies cuartos o escuelas en js/datos.js.
-
-   [FUNCIONAL] Cada tipo de hecho se genera con map/flatMap sobre los
-   datos: lista de datos → lista de líneas de texto. Sin ciclos for.
-   ===================================================================== */
+// generar_hechos.js - convierte js/datos.js en logica/hechos.pl
+// Uso: node herramientas/generar_hechos.js  (correrlo cada vez que cambien los cuartos)
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -16,7 +7,7 @@ const vm = require('vm');
 
 const raiz = path.join(__dirname, '..');
 
-// Carga datos.js y utilidades.js tal como los usa la página (necesitan "window")
+// carga datos.js y utilidades.js simulando "window"
 const contexto = { window: {}, Intl };
 vm.createContext(contexto);
 ['js/datos.js', 'js/utilidades.js'].forEach((f) =>
@@ -24,11 +15,10 @@ vm.createContext(contexto);
 const { configuracion: CFG, escuelas, cuartos } = contexto.window.CP_DATOS;
 const U = contexto.window.CP_UTIL;
 
-// Texto → átomo de Prolog entre comillas simples
 const atomo = (txt) => `'${String(txt).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
 const r2 = (n) => Math.round(n * 100) / 100;
 
-// [FUNCIONAL] Producto cartesiano cuarto × escuela con flatMap
+// todas las combinaciones cuarto-escuela
 const pares = cuartos.flatMap((c) => escuelas.map((e) => {
   const d = U.haversineKm(c.lat, c.lng, e.lat, e.lng) * CFG.factorRuta;
   return { c, e, d, min: Math.max(1, Math.round(d / CFG.velocidadPieKmH * 60)), costo: U.costoReal(c, d, CFG).total };
@@ -36,7 +26,6 @@ const pares = cuartos.flatMap((c) => escuelas.map((e) => {
 
 const extras = (c) => Object.values(c.aparte).reduce((s, m) => s + m, 0);
 
-// Cada bloque agrupa un solo predicado (Prolog prefiere hechos contiguos)
 const bloques = [
   ['% escuela(Id, Siglas, Nombre).', escuelas.map((e) => `escuela(${e.id}, ${atomo(e.siglas)}, ${atomo(e.nombre)}).`)],
   ['% cuarto(Id, Titulo, Tipo, Renta).', cuartos.map((c) => `cuarto(${c.id}, ${atomo(c.titulo)}, ${c.tipo}, ${c.renta}).`)],

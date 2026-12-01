@@ -1,38 +1,19 @@
-/* =====================================================================
-   datos.js — Información de escuelas y cuartos
-   ---------------------------------------------------------------------
-   Aquí se agregan, editan o quitan cuartos y escuelas. No hace falta
-   tocar app.js. Se usa un archivo .js (y no .json) para que la página
-   funcione también abriendo index.html con doble clic, sin servidor.
-
-   [LÓGICA] Este archivo es la BASE DE HECHOS: solo describe QUÉ existe
-   (escuelas, cuartos, servicios), no dice CÓMO procesarlo. Las reglas de
-   reglas.js razonan sobre estos hechos. En Prolog se escribirían así:
-       cuarto(c01, 'Cuarto amueblado…', individual, 1200).
-       incluye(c01, internet).
-   (herramientas/generar_hechos.js los convierte a logica/hechos.pl)
-
-   [FUNCIONAL] Todo está congelado con Object.freeze: los datos son
-   inmutables y ninguna función puede cambiarlos por accidente.
-
-   ⚠ Los cuartos, teléfonos y coordenadas son DE EJEMPLO. Sustitúyelos
-     por datos reales verificados en campo.
-   ===================================================================== */
+// datos.js - escuelas y cuartos (la base de hechos)
+// Para agregar o cambiar cuartos solo se edita este archivo.
+// Es .js y no .json para que funcione abriendo index.html sin servidor.
 'use strict';
 
 window.CP_DATOS = Object.freeze({
 
-  /* ---------- Parámetros de cálculo ---------- */
   configuracion: Object.freeze({
-    factorRuta: 1.3,            // La calle no es línea recta: distancia real ≈ línea recta × 1.3
-    velocidadPieKmH: 4.5,       // Velocidad promedio caminando
-    umbralTransporteKm: 1.5,    // A partir de esta distancia se suma transporte al costo
-    transporteMensual: 600,     // Mototaxi/colectivo aprox. al mes (ajustar)
+    factorRuta: 1.3,            // por calle se camina más que en línea recta
+    velocidadPieKmH: 4.5,
+    umbralTransporteKm: 1.5,    // desde aquí se suma transporte
+    transporteMensual: 600,
     presupuestoInicial: 1500,
     distanciaInicialKm: 2
   }),
 
-  /* ---------- Catálogo de servicios (clave → nombre e icono) ---------- */
   servicios: Object.freeze({
     internet:  { nombre: 'Internet',     icono: '📶' },
     agua:      { nombre: 'Agua',         icono: '💧' },
@@ -44,7 +25,7 @@ window.CP_DATOS = Object.freeze({
     lavadero:  { nombre: 'Lavadero',     icono: '🧺' }
   }),
 
-  /* ---------- Escuelas (coordenadas APROXIMADAS) ---------- */
+  // coordenadas aproximadas
   escuelas: Object.freeze([
     // Universidades
     { id: 'itp',   siglas: 'TecNM ITP', nombre: 'Instituto Tecnológico de Pinotepa',                    nivel: 'Universidad',  lat: 16.3330, lng: -98.0640 },
@@ -55,10 +36,7 @@ window.CP_DATOS = Object.freeze({
     { id: 'cbta',  siglas: 'CBTa',      nombre: 'Centro de Bachillerato Tecnológico Agropecuario',      nivel: 'Bachillerato', lat: 16.3290, lng: -98.0445 }
   ]),
 
-  /* ---------- Cuartos ----------
-     incluye: servicios que YA vienen en la renta
-     aparte:  servicios que se pagan aparte cada mes { servicio: monto }
-     libres:  cuántos cuartos quedan disponibles en esa casa              */
+  // incluye = viene en la renta | aparte = se paga cada mes { servicio: monto }
   cuartos: Object.freeze([
     {
       id: 'c01', titulo: 'Cuarto amueblado a 5 min del Tec', colonia: 'Col. Las Palmas', direccion: 'Calle Palma Real s/n',

@@ -7,14 +7,11 @@
   <meta name="description" content="Encuentra cuartos para estudiantes cerca de bachilleratos y universidades en Pinotepa Nacional, Oaxaca. Compara precios, distancias y busca según tu presupuesto.">
   <meta name="theme-color" content="#1a0533">
 
-  <!-- OPTIMIZACIÓN: un solo archivo CSS y fuentes del sistema (no se descargan fuentes externas) -->
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/estilos.css">
-  <!-- OPTIMIZACIÓN: resuelve de antemano el dominio de los mapas -->
   <link rel="dns-prefetch" href="https://tile.openstreetmap.org">
 
-  <!-- OPTIMIZACIÓN: "defer" descarga los scripts en paralelo sin bloquear el dibujado
-       y los ejecuta en orden cuando el HTML ya está listo -->
+  <!-- defer: se ejecutan en este orden cuando el HTML ya cargó -->
   <script src="js/datos.js" defer></script>
   <script src="js/utilidades.js" defer></script>
   <script src="js/reglas.js" defer></script>
@@ -23,7 +20,7 @@
 </head>
 <body>
 
-  <!-- ===================== ENCABEZADO / MENÚ ===================== -->
+  <!-- encabezado -->
   <header class="encabezado">
     <div class="contenedor encabezado__fila">
       <a href="#inicio" class="logo" aria-label="Cuartos Pinotepa, ir al inicio">
@@ -42,13 +39,12 @@
 
   <main id="inicio">
 
-    <!-- ===================== PORTADA + BUSCADOR ===================== -->
+    <!-- portada y buscador -->
     <section class="portada" id="buscar">
       <div class="contenedor">
         <h1>Encuentra tu cuarto <span class="resaltado">cerca de tu escuela</span></h1>
         <p class="portada__sub">Elige tu escuela, escribe cuánto puedes pagar al mes y te mostramos los cuartos que te alcanzan en Pinotepa Nacional.</p>
 
-        <!-- Formulario de búsqueda: cada cambio actualiza los resultados al instante (sin recargar) -->
         <form id="buscador" class="buscador" autocomplete="off" novalidate>
 
           <div class="campo">
@@ -56,7 +52,7 @@
             <select id="f-escuela" name="escuela"></select>
           </div>
 
-          <!-- PRESUPUESTO: número y barra deslizante sincronizados -->
+          <!-- presupuesto: número y barra van sincronizados -->
           <div class="campo campo--presupuesto">
             <label for="f-presupuesto">Tu presupuesto al mes</label>
             <div class="presupuesto">
@@ -89,7 +85,6 @@
             </select>
           </div>
 
-          <!-- Servicios que el estudiante quiere que vengan INCLUIDOS en la renta -->
           <fieldset class="campo campo--servicios">
             <legend>Quiero que incluya</legend>
             <div id="f-servicios" class="chips"></div>
@@ -104,23 +99,20 @@
           </div>
         </form>
 
-        <!-- Indicadores rápidos (se calculan en app.js) -->
         <ul class="indicadores" id="indicadores" aria-live="polite"></ul>
       </div>
     </section>
 
-    <!-- ===================== RESULTADOS ===================== -->
+    <!-- resultados -->
     <section class="seccion" id="resultados" aria-labelledby="titulo-resultados">
       <div class="contenedor">
         <h2 id="titulo-resultados">Cuartos disponibles</h2>
-        <!-- aria-live: los lectores de pantalla anuncian cuántos cuartos se encontraron -->
         <p id="resumen" class="resumen" aria-live="polite"></p>
         <div id="lista" class="rejilla"></div>
       </div>
     </section>
 
-    <!-- ===================== MAPA DE DISTANCIAS =====================
-         El mapa se crea solo cuando esta sección está por aparecer en pantalla -->
+    <!-- mapa -->
     <section class="seccion seccion--mapa" id="mapa" aria-labelledby="titulo-mapa">
       <div class="contenedor">
         <h2 id="titulo-mapa">Mapa de distancias</h2>
@@ -139,7 +131,7 @@
       </div>
     </section>
 
-    <!-- ===================== ESCUELAS ===================== -->
+    <!-- escuelas -->
     <section class="seccion seccion--alterna" id="escuelas" aria-labelledby="titulo-escuelas">
       <div class="contenedor">
         <h2 id="titulo-escuelas">Escuelas en Pinotepa</h2>
@@ -148,7 +140,7 @@
       </div>
     </section>
 
-    <!-- ===================== CÓMO FUNCIONA ===================== -->
+    <!-- cómo funciona -->
     <section class="seccion" id="como-funciona" aria-labelledby="titulo-como">
       <div class="contenedor">
         <h2 id="titulo-como">¿Cómo funciona?</h2>
@@ -167,9 +159,7 @@
     </div>
   </footer>
 
-  <!-- ===================== FICHA DEL CUARTO (ventana) =====================
-       OPTIMIZACIÓN: <dialog> es nativo del navegador: maneja el foco, la tecla Esc
-       y el fondo oscuro sin librerías externas. -->
+  <!-- ficha del cuarto (ventana) -->
   <dialog id="ficha" class="ficha" aria-labelledby="ficha-titulo">
     <button class="ficha__cerrar" type="button" data-accion="cerrar" aria-label="Cerrar">✕</button>
     <div id="ficha-contenido"></div>
